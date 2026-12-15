@@ -51,15 +51,6 @@ spec:
             - name: ENABLE_PPROF
               value: "true"
             {{- end }}
-            {{- if dig "limits" "cpu" "" .Values.resources }}
-            # Match the Go scheduler to the CPU limit (rounded up to whole
-            # cores), instead of the node's core count, to avoid throttling.
-            - name: GOMAXPROCS
-              valueFrom:
-                resourceFieldRef:
-                  resource: limits.cpu
-                  divisor: "1"
-            {{- end }}
             {{- with .Values.goMemLimit }}
             # Soft memory limit for the Go GC; keep it below limits.memory.
             - name: GOMEMLIMIT

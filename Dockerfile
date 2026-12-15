@@ -1,4 +1,4 @@
-FROM golang:1.22-bookworm AS build
+FROM golang:1.27-trixie AS build
 
 WORKDIR /workdir
 
@@ -10,7 +10,7 @@ RUN go mod download
 COPY *.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o dummy-consumer .
 
-FROM gcr.io/distroless/static-debian12:nonroot AS production
+FROM gcr.io/distroless/static-debian13:nonroot AS production
 
 COPY --from=build /workdir/dummy-consumer /
 

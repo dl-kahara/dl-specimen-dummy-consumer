@@ -7,9 +7,9 @@ releases yet; the Helm chart is versioned separately in `chart/dummy-consumer/Ch
 
 ## Unreleased
 
-Request handling is about 6.8× faster and allocates about 98% less memory per request (measured with
-`BenchmarkConsume` on a 16.6 KB payload: ~318 µs, 318 KB and 6,258 allocations before; ~47 µs, 6.3 KB and 24
-allocations after).
+Request handling is about 14× faster and allocates about 97% less memory per request (measured with
+`BenchmarkConsume` on a 16.6 KB payload, both on Go 1.27.5: ~347 µs, 222 KB and 4,862 allocations before;
+~24 µs, 6.7 KB and 25 allocations after).
 
 ### Added
 
@@ -20,19 +20,21 @@ allocations after).
 - `/healthz` endpoint on `METRICS_ADDRESS`, for liveness and readiness probes.
 - Read, write and idle timeouts on both HTTP servers.
 - Unit tests for the consumer handler and server routing, and a `BenchmarkConsume` benchmark.
-- Helm chart (0.2.0): default resource requests and limits, `GOMAXPROCS` derived from the CPU limit,
-  `GOMEMLIMIT`, and `logLevel`, `maxBodyBytes`, `enablePprof`, `goMemLimit` and `extraEnv` values.
+- Helm chart (0.2.0): default resource requests and limits, `GOMEMLIMIT`, and `logLevel`, `maxBodyBytes`,
+  `enablePprof`, `goMemLimit` and `extraEnv` values.
 
 ### Changed
 
+- Go 1.27 (from 1.22), in `go.mod`, CI and the Docker build. Since Go 1.25 the runtime sizes `GOMAXPROCS` from
+  the container's CPU limit.
 - **Payloads are no longer logged by default**: the effective log level was `debug`, which re-encoded and
   logged every payload; it is now `info`. Set `LOG_LEVEL=debug` to log payloads.
 - Payloads are validated with `json.Valid` instead of being decoded, and request buffers are pre-sized and
   pooled.
 - Invalid JSON payloads are logged at `debug` level without the body, instead of at `error` level with it.
 - Prometheus counters are plain counters instead of label-less counter vectors; metric names are unchanged.
-- The Docker image is a static, stripped binary on `gcr.io/distroless/static-debian12:nonroot`, with
-  dependencies downloaded in a cached layer.
+- The Docker image is a static, stripped binary built with `golang:1.27-trixie` and run on
+  `gcr.io/distroless/static-debian13:nonroot`, with dependencies downloaded in a cached layer.
 - Helm chart: probes use `/healthz` instead of `/metrics`, and the configured service ports are passed to the
   application as `SERVER_ADDRESS` and `METRICS_ADDRESS`.
 

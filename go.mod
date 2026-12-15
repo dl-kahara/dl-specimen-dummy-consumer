@@ -1,6 +1,8 @@
 module github.com/dl-kahara/dl-specimen-dummy-consumer
 
-go 1.22
+go 1.27
+
+toolchain go1.27.5
 
 require (
 	github.com/prometheus/client_golang v1.20.5

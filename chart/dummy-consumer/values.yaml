@@ -61,7 +61,7 @@ ingress:
   #      - chart-example.local
 
 # Requests are needed for the HorizontalPodAutoscaler to compute CPU
-# utilization. The CPU limit also sets GOMAXPROCS (see deployment.yaml).
+# utilization. The Go runtime sizes GOMAXPROCS from the CPU limit by itself.
 resources:
   requests:
     cpu: 100m

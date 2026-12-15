@@ -36,6 +36,29 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: SERVER_ADDRESS
+              value: ":{{ .Values.service.port }}"
+            - name: METRICS_ADDRESS
+              value: ":{{ .Values.service.metricsPort }}"
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            {{- with .Values.maxBodyBytes }}
+            - name: MAX_BODY_BYTES
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.enablePprof }}
+            - name: ENABLE_PPROF
+              value: "true"
+            {{- end }}
+            {{- with .Values.goMemLimit }}
+            # Soft memory limit for the Go GC; keep it below limits.memory.
+            - name: GOMEMLIMIT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}

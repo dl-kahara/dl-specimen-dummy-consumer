@@ -30,6 +30,14 @@ SERVER_ADDRESS=:8080 \
 `MAX_BODY_BYTES` are rejected with `413 Request Entity Too Large`. `ENABLE_PPROF=true` exposes
 [pprof](https://pkg.go.dev/net/http/pprof) at `/debug/pprof/` on `METRICS_ADDRESS`.
 
+## Security scanning
+
+CI scans the code with [gosec](https://github.com/securego/gosec); the same check can be run locally:
+
+```console
+go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 ./...
+```
+
 ## Benchmarking
 
 ```console

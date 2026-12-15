@@ -20,6 +20,8 @@ Request handling is about 14× faster and allocates about 97% less memory per re
 - `/healthz` endpoint on `METRICS_ADDRESS`, for liveness and readiness probes.
 - Read, write and idle timeouts on both HTTP servers.
 - Unit tests for the consumer handler and server routing, and a `BenchmarkConsume` benchmark.
+- [gosec](https://github.com/securego/gosec) security scan as the first CI job; tests and image builds run only
+  if it passes.
 - Helm chart (0.2.0): default resource requests and limits, `GOMEMLIMIT`, and `logLevel`, `maxBodyBytes`,
   `enablePprof`, `goMemLimit` and `extraEnv` values.
 
@@ -47,6 +49,7 @@ Request handling is about 14× faster and allocates about 97% less memory per re
 - `SERVER_ADDRESS` was ignored; the consumer always listened on `:8080`.
 - A server that stopped was never logged, and the process exited with status 0.
 - `Content-Type` values with parameters, such as `application/json; charset=utf-8`, were rejected with `415`.
+- A failed response write was silently ignored (gosec G104); it is now logged at `debug` level.
 - The Helm chart's `helm test` hook always failed, because it sent a GET to the consumer endpoint, which only
   accepts POST.
 

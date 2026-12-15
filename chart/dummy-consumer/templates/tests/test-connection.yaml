@@ -11,5 +11,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ['{{ include "dummy-consumer.fullname" . }}:{{ .Values.service.port }}']
+      args: ['{{ include "dummy-consumer.fullname" . }}:{{ .Values.service.metricsPort }}/healthz']
   restartPolicy: Never

@@ -60,26 +60,40 @@ ingress:
   #    hosts:
   #      - chart-example.local
 
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+# Requests are needed for the HorizontalPodAutoscaler to compute CPU
+# utilization. The CPU limit also sets GOMAXPROCS (see deployment.yaml).
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: "1"
+    memory: 128Mi
+
+# Soft memory limit for the Go runtime (GOMEMLIMIT). Keep it roughly 10%
+# below resources.limits.memory; set to "" to disable.
+goMemLimit: 115MiB
+
+# Log level: trace, debug, info, warn, error. Debug logs every payload.
+logLevel: info
+
+# Largest accepted request body in bytes; empty uses the default (10 MiB).
+maxBodyBytes: ""
+
+# Expose /debug/pprof/ on the metrics port.
+enablePprof: false
+
+# Additional environment variables for the container.
+extraEnv: []
 
 livenessProbe:
   httpGet:
-    path: /metrics
-    port: 9108
+    path: /healthz
+    port: metrics
 readinessProbe:
   httpGet:
-    path: /metrics
-    port: 9108
+    path: /healthz
+    port: metrics
 
 autoscaling:
   enabled: false

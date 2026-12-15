@@ -1,56 +1,95 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"io"
+	"errors"
+	"mime"
 	"net/http"
+	"sync"
 
 	"github.com/rs/zerolog/log"
 )
 
-func consume(config Config) {
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "OPTIONS" {
+// Buffers larger than this are not returned to the pool, so that one huge
+// request does not pin its memory for the lifetime of the process.
+const maxPooledBufferBytes = 1 << 20 // 1 MiB
+
+var bufferPool = sync.Pool{
+	New: func() any { return new(bytes.Buffer) },
+}
+
+// ConsumeMux serves the consumer endpoint on every path.
+func ConsumeMux(maxBodyBytes int64) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("/", ConsumeHandler(maxBodyBytes))
+	return mux
+}
+
+// ConsumeHandler accepts a JSON payload over POST and responds with its raw
+// SHA256 checksum.
+func ConsumeHandler(maxBodyBytes int64) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
 			w.Header().Set("Allow", "OPTIONS, POST")
-			w.WriteHeader(204) // "No Content"
+			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		if r.Method != "POST" {
+		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "OPTIONS, POST")
-			w.WriteHeader(405) // "Method Not Allowed"
+			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		if r.Header.Get("Content-Type") != "application/json" {
+		if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
 			w.Header().Set("Accept-Post", "application/json")
-			w.WriteHeader(415) // "Unsupported Media Type"
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			return
+		}
+		if r.ContentLength > maxBodyBytes {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
 			return
 		}
 
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
+		buf := bufferPool.Get().(*bytes.Buffer)
+		buf.Reset()
+		defer func() {
+			if buf.Cap() <= maxPooledBufferBytes {
+				bufferPool.Put(buf)
+			}
+		}()
+		if r.ContentLength > 0 {
+			// Room for the whole body plus the final read that sees EOF,
+			// so ReadFrom never has to grow the buffer.
+			buf.Grow(int(r.ContentLength) + bytes.MinRead)
+		}
+
+		if _, err := buf.ReadFrom(http.MaxBytesReader(w, r.Body, maxBodyBytes)); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				return
+			}
 			log.Err(err).Msg("Failed to read request body")
-			w.WriteHeader(400) // "Bad Request"
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		body := buf.Bytes()
+
+		if !json.Valid(body) {
+			log.Debug().Int("bytes", len(body)).Msg("Invalid JSON payload")
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
-		var payload interface{}
-		if err := json.Unmarshal(body, &payload); err != nil {
-			log.Err(err).Bytes("body", body).Msg("Failed to parse payload")
-			w.WriteHeader(400) // "Bad Request"
-			return
-		}
+		log.Debug().RawJSON("payload", body).Msg("Payload received")
 
-		log.Debug().Any("payload", payload).Msg("Payload parsed")
+		requestsConsumed.Inc()
+		bytesConsumed.Add(float64(len(body)))
 
-		requests_consumed.WithLabelValues().Inc()
-		bytes_consumed.WithLabelValues().Add(float64(len(body)))
-
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.WriteHeader(201) // "Created"
 		checksum := sha256.Sum256(body)
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusCreated)
 		w.Write(checksum[:])
 	})
-
-	log.Fatal().Err(http.ListenAndServe(":8080", nil))
 }

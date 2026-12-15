@@ -1,0 +1,44 @@
+# Integration test: the consumer built from this repository, the published
+# dummy producer, and a checker that verifies they work together. Run it with
+# ./integration/run.sh.
+name: dummy-integration
+
+services:
+  consumer:
+    build:
+      context: ..
+
+  producer:
+    image: ${PRODUCER_IMAGE:-ghcr.io/dl-kahara/dl-specimen-dummy-producer:latest}
+    pull_policy: always
+    environment:
+      CONSUMER: http://consumer:8080
+      # Small primes keep payload generation fast, so that the test exercises
+      # the consumer rather than waiting for CPU.
+      PRIMEBITS: "256"
+      WORKERS: "2"
+      # Generous, as shared CI runners can stall; the producer exits on a
+      # timeout, which would fail the test.
+      REQUEST_TIMEOUT: 5s
+    depends_on:
+      # The producer exits if it cannot connect, so it must not start before
+      # the consumer listens. Both images are distroless, without a shell for
+      # a health check of their own, so the checker reports when the consumer
+      # is ready.
+      checker:
+        condition: service_healthy
+
+  checker:
+    image: busybox:1.37
+    command: ["sh", "/integration/check.sh"]
+    volumes:
+      - ./check.sh:/integration/check.sh:ro
+    environment:
+      TARGET_REQUESTS: ${TARGET_REQUESTS:-200}
+      TIMEOUT_SECONDS: ${TIMEOUT_SECONDS:-60}
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/consumer-ready"]
+      interval: 1s
+      retries: 60
+    depends_on:
+      - consumer

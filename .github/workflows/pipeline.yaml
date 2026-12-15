@@ -39,8 +39,16 @@ jobs:
       - name: Unit test
         run: go test -v .
 
+  integration:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Integration test with the dummy producer
+        run: ./integration/run.sh
+
   build-and-push:
-    needs: test  # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds
+    needs: integration  # https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds
     runs-on: ubuntu-24.04
     permissions:
       contents: read

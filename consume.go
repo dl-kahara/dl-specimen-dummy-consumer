@@ -97,6 +97,10 @@ func ConsumeHandler(maxBodyBytes int64) http.Handler {
 		checksum := sha256.Sum256(body)
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.WriteHeader(http.StatusCreated)
-		w.Write(checksum[:])
+		// A failed write means the client has gone away; nothing more can be
+		// sent to it.
+		if _, err := w.Write(checksum[:]); err != nil && debug {
+			slog.Debug("Failed to write response", "err", err)
+		}
 	})
 }

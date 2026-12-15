@@ -3,19 +3,16 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	"io"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 func init() {
-	log.Logger = log.Output(io.Discard)
-	zerolog.SetGlobalLevel(DefaultLogLevel)
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 }
 
 func TestConsumeHandler(t *testing.T) {
@@ -74,6 +71,29 @@ func TestConsumeHandlerChunkedTooLarge(t *testing.T) {
 	ConsumeHandler(64).ServeHTTP(w, r)
 	if w.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+	}
+}
+
+// At debug level the payload is logged as embedded JSON, not as a string.
+func TestConsumeHandlerDebugLogsPayload(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(previous)
+
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"hello": "world"}`))
+	r.Header.Set("Content-Type", "application/json")
+	ConsumeHandler(DefaultMaxBodyBytes).ServeHTTP(httptest.NewRecorder(), r)
+
+	var entry struct {
+		Msg     string
+		Payload map[string]string
+	}
+	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
+		t.Fatalf("log entry %q is not JSON: %v", logs.String(), err)
+	}
+	if entry.Msg != "Payload received" || entry.Payload["hello"] != "world" {
+		t.Errorf("log entry = %s", logs.String())
 	}
 }
 

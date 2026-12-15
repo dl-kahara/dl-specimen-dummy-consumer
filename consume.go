@@ -5,11 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"mime"
 	"net/http"
 	"sync"
-
-	"github.com/rs/zerolog/log"
 )
 
 // Buffers larger than this are not returned to the pool, so that one huge
@@ -70,19 +69,27 @@ func ConsumeHandler(maxBodyBytes int64) http.Handler {
 				w.WriteHeader(http.StatusRequestEntityTooLarge)
 				return
 			}
-			log.Err(err).Msg("Failed to read request body")
+			slog.Error("Failed to read request body", "err", err)
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		body := buf.Bytes()
 
+		// Checked up front so that the hot path does not box log arguments
+		// when debug logging is off.
+		debug := slog.Default().Enabled(r.Context(), slog.LevelDebug)
+
 		if !json.Valid(body) {
-			log.Debug().Int("bytes", len(body)).Msg("Invalid JSON payload")
+			if debug {
+				slog.Debug("Invalid JSON payload", "bytes", len(body))
+			}
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 
-		log.Debug().RawJSON("payload", body).Msg("Payload received")
+		if debug {
+			slog.Debug("Payload received", "payload", json.RawMessage(body))
+		}
 
 		requestsConsumed.Inc()
 		bytesConsumed.Add(float64(len(body)))

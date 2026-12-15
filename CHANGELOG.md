@@ -13,7 +13,7 @@ Request handling is about 14× faster and allocates about 97% less memory per re
 
 ### Added
 
-- `LOG_LEVEL` environment variable (default `info`).
+- `LOG_LEVEL` environment variable: `debug`, `info` (default), `warn` or `error`.
 - `MAX_BODY_BYTES` environment variable (default 10 MiB); larger bodies are rejected with
   `413 Request Entity Too Large`.
 - `ENABLE_PPROF` environment variable, exposing `/debug/pprof/` on `METRICS_ADDRESS`.
@@ -25,6 +25,8 @@ Request handling is about 14× faster and allocates about 97% less memory per re
 
 ### Changed
 
+- Logging uses Go's standard `log/slog` instead of zerolog. Entries are still JSON on stderr, but the message
+  key is `msg` instead of `message`, and levels are upper case (`INFO` instead of `info`).
 - Go 1.27 (from 1.22), in `go.mod`, CI and the Docker build. Since Go 1.25 the runtime sizes `GOMAXPROCS` from
   the container's CPU limit.
 - **Payloads are no longer logged by default**: the effective log level was `debug`, which re-encoded and

@@ -20,6 +20,9 @@ Request handling is about 14× faster and allocates about 97% less memory per re
 - `/healthz` endpoint on `METRICS_ADDRESS`, for liveness and readiness probes.
 - Read, write and idle timeouts on both HTTP servers.
 - Unit tests for the consumer handler and server routing, and a `BenchmarkConsume` benchmark.
+- Integration test against the [dummy producer](https://github.com/dl-kahara/dl-specimen-dummy-producer), built
+  around a Docker Compose setup in `integration/` that runs locally (`./integration/run.sh`) and as the
+  `integration` CI job; images are built only if it passes.
 - [gosec](https://github.com/securego/gosec) security scan as the first CI job; tests and image builds run only
   if it passes.
 - Helm chart (0.2.0): default resource requests and limits, `GOMEMLIMIT`, and `logLevel`, `maxBodyBytes`,
